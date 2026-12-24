@@ -265,6 +265,12 @@ bool GuiManager::run_frame() {
     }
 
     float analyzer_reserved_h = is_fullscreen ? 0.0f : gui_analyzer_.analyzer_reserved_height();
+    if (!is_fullscreen && gui_analyzer_.is_expanded()) {
+        constexpr float kMinPedalBoardHeight = 320.0f;
+        float avail_h = ImGui::GetContentRegionAvail().y;
+        float max_analyzer_h = std::max(38.0f, avail_h - kMinPedalBoardHeight);
+        analyzer_reserved_h = std::min(analyzer_reserved_h, max_analyzer_h);
+    }
     ImGui::BeginChild("PedalBoardRegion", ImVec2(0, -analyzer_reserved_h), false);
     if (pedal_board_) pedal_board_->render();
     ImGui::EndChild();
