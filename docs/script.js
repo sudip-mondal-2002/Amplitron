@@ -62,6 +62,10 @@ posthog.init("phc_ecTrgEi1Wfx1rgTVwSZxCWt9swjuWiKaXAYssHhHLNr", {
     api_host: "https://t.amplitron.sudipmondal.co.in",
     ui_host: "https://us.posthog.com",
     person_profiles: "identified_only",
+    disable_session_recording: true,
+    autocapture: false,
+    disable_surveys: true,
+    persistence: "memory",
 })
 
 /* === Page interactions (moved from inline <script>) === */
