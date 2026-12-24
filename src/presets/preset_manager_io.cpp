@@ -1,7 +1,10 @@
 #include <cstring>
+#include <filesystem>
 #include <iostream>
 #include <stdexcept>
+#include <vector>
 
+#include "audio/dsp/wav_loader.h"
 #include "audio/effects/amp_cab/cabinet_sim.h"
 #include "audio/effects/core/effect_factory.h"
 #include "audio/engine/audio_graph.h"
@@ -14,6 +17,22 @@
 #include "presets/i_preset_storage.h"
 
 namespace Amplitron {
+
+namespace {
+
+std::vector<std::string> get_allowed_ir_dirs() {
+    std::vector<std::string> dirs;
+    std::string presets_dir = PresetManager::get_presets_dir();
+    if (!presets_dir.empty()) dirs.push_back(presets_dir);
+    try {
+        dirs.push_back(std::filesystem::current_path().string());
+    } catch (const std::filesystem::filesystem_error &) {
+        // Ignore if current working directory cannot be determined.
+    }
+    return dirs;
+}
+
+}  // namespace
 
 std::vector<std::string> PresetManager::list_presets() {
     std::vector<std::string> result;
@@ -211,8 +230,12 @@ bool PresetManager::load_preset(const std::string &filepath, IAudioEngine &engin
 
             auto it = fd.metadata.find("ir_path");
             if (it != fd.metadata.end() && !it->second.empty()) {
-                auto *cab = dynamic_cast<CabinetSim *>(fx.get());
-                if (cab) cab->load_ir(it->second);
+                if (is_safe_ir_path(it->second, get_allowed_ir_dirs())) {
+                    auto *cab = dynamic_cast<CabinetSim *>(fx.get());
+                    if (cab) cab->load_ir(it->second);
+                } else {
+                    std::cerr << "[Preset] Rejected unsafe IR path: " << it->second << std::endl;
+                }
             }
 
             loaded_effects.push_back(fx);
@@ -389,8 +412,13 @@ bool PresetManager::graph_from_json(const std::string &json, AudioGraph &graph) 
 
                 auto it = node.metadata.find("ir_path");
                 if (it != node.metadata.end() && !it->second.empty()) {
-                    auto *cab = dynamic_cast<CabinetSim *>(pedal.get());
-                    if (cab) cab->load_ir(it->second);
+                    if (is_safe_ir_path(it->second, get_allowed_ir_dirs())) {
+                        auto *cab = dynamic_cast<CabinetSim *>(pedal.get());
+                        if (cab) cab->load_ir(it->second);
+                    } else {
+                        std::cerr << "[Preset] Rejected unsafe IR path: " << it->second
+                                  << std::endl;
+                    }
                 }
             }
         }

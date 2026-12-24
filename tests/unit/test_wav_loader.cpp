@@ -198,3 +198,50 @@ TEST(WavLoader_StereoMixdown) {
     ASSERT_NEAR(wav.samples[0], 1500.f / 32767.f, 1e-4f);
     ASSERT_NEAR(wav.samples[1], 3500.f / 32767.f, 1e-4f);
 }
+
+TEST(WavLoader_SafeIrPath_RejectsEmptyAndNul) {
+    ASSERT_FALSE(is_safe_ir_path("", "presets"));
+    std::string with_nul = "presets/ir.wav";
+    with_nul.push_back('\0');
+    with_nul += ".txt";
+    ASSERT_FALSE(is_safe_ir_path(with_nul, "presets"));
+}
+
+TEST(WavLoader_SafeIrPath_RejectsUncAndNetworkPaths) {
+    const std::string allowed = std::filesystem::current_path().string();
+    ASSERT_FALSE(is_safe_ir_path("\\\\attacker.example.com\\share\\evil.wav", allowed));
+    ASSERT_FALSE(is_safe_ir_path("//attacker.example.com/share/evil.wav", allowed));
+    ASSERT_FALSE(is_safe_ir_path("\\\\?\\C:\\Windows\\System32\\evil.wav", allowed));
+    ASSERT_FALSE(is_safe_ir_path("\\\\.\\pipe\\test", allowed));
+}
+
+TEST(WavLoader_SafeIrPath_RejectsTraversalAndOutsidePaths) {
+    const auto base = std::filesystem::temp_directory_path() / "amplitron_safe_ir_test";
+    const auto allowed = base / "presets";
+    const auto sibling = base / "presets_evil";
+    std::filesystem::create_directories(allowed);
+    std::filesystem::create_directories(sibling);
+
+    ASSERT_FALSE(is_safe_ir_path("../../etc/passwd", allowed.string()));
+    ASSERT_FALSE(is_safe_ir_path("..\\..\\secret.wav", allowed.string()));
+    ASSERT_FALSE(is_safe_ir_path((allowed / ".." / "secret.wav").string(), allowed.string()));
+    ASSERT_FALSE(is_safe_ir_path((sibling / "evil.wav").string(), allowed.string()));
+    ASSERT_FALSE(is_safe_ir_path("/etc/passwd", allowed.string()));
+    ASSERT_FALSE(is_safe_ir_path("C:\\Windows\\System32\\evil.wav", ""));
+    ASSERT_FALSE(is_safe_ir_path("/etc/passwd", ""));
+
+    // Valid path inside allowed directory is accepted.
+    const auto valid = allowed / "cabinet.wav";
+    ASSERT_TRUE(is_safe_ir_path(valid.string(), allowed.string()));
+    // Relative path is accepted when no allowlist is supplied.
+    ASSERT_TRUE(is_safe_ir_path("presets/cabinet.wav", ""));
+
+    std::filesystem::remove_all(base);
+}
+
+TEST(WavLoader_LoadWavFile_RejectsUncPath) {
+    WavData wav = load_wav_file("\\\\attacker.example.com\\share\\evil.wav");
+    ASSERT_TRUE(wav.samples.empty());
+    WavData wav2 = load_wav_file("//attacker.example.com/share/evil.wav");
+    ASSERT_TRUE(wav2.samples.empty());
+}

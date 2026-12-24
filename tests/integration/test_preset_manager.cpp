@@ -1703,3 +1703,74 @@ TEST(PresetManagerIO, SaveFactoryPresetsUnreadableSource) {
     std::remove(bad_file.c_str());
     std::filesystem::remove_all("test_dest_unreadable");
 }
+
+TEST_F(PresetTest, load_preset_rejects_malicious_ir_paths_legacy_and_graph) {
+    const std::vector<std::string> bad_paths = {
+        "\\\\\\\\attacker.example.com\\\\share\\\\capture.wav",
+        "//attacker.example.com/share/capture.wav",
+        "../../etc/passwd",
+        "/etc/passwd",
+    };
+
+    for (size_t i = 0; i < bad_paths.size(); ++i) {
+        const std::string &bad_ir = bad_paths[i];
+
+        // Legacy 1D preset path
+        std::string legacy_path = "presets/test_malicious_ir_legacy_" + std::to_string(i) + ".json";
+        register_temp_file(legacy_path);
+        {
+            std::ofstream out(legacy_path);
+            out << R"({
+                "format_version": 1,
+                "routing": "linear",
+                "name": "Malicious Legacy",
+                "effects": [{
+                    "type": "Cabinet",
+                    "enabled": true,
+                    "mix": 1.0,
+                    "params": [],
+                    "metadata": {"ir_path": ")"
+                << bad_ir << R"("}
+                }]
+            })";
+        }
+
+        ASSERT_TRUE(manager.load_preset(legacy_path, engine));
+        for (const auto &n : engine.graph().get_nodes()) {
+            if (n.pedal && n.pedal->name() == std::string("Cabinet")) {
+                auto *cab = dynamic_cast<CabinetSim *>(n.pedal.get());
+                ASSERT_TRUE(cab != nullptr);
+                ASSERT_FALSE(cab->has_ir());
+                ASSERT_TRUE(cab->ir_path().empty());
+            }
+        }
+
+        // Graph JSON path
+        std::string graph_json = R"({
+            "format_version": 2,
+            "routing": "graph",
+            "name": "Malicious Graph",
+            "nodes": [{
+                "id": "n100",
+                "type": "cabinet",
+                "enabled": true,
+                "mix": 1.0,
+                "params": [],
+                "metadata": {"ir_path": ")" +
+                                 bad_ir + R"("}
+            }],
+            "links": []
+        })";
+
+        AudioGraph graph;
+        ASSERT_TRUE(PresetManager::graph_from_json(graph_json, graph));
+        for (const auto &n : graph.get_nodes()) {
+            if (n.pedal && n.pedal->name() == std::string("Cabinet")) {
+                auto *cab = dynamic_cast<CabinetSim *>(n.pedal.get());
+                ASSERT_TRUE(cab != nullptr);
+                ASSERT_FALSE(cab->has_ir());
+                ASSERT_TRUE(cab->ir_path().empty());
+            }
+        }
+    }
+}
