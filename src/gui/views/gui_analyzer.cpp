@@ -139,8 +139,11 @@ void GuiAnalyzer::draw_spectrum(ImDrawList* dl, const ImVec2& pos, const ImVec2&
 void GuiAnalyzer::render() {
     const AnalyzerProps& p = props_;
 
-    float panel_h = expanded_ ? 230.0f : 34.0f;
-    ImGui::BeginChild("AnalyzerPanel", ImVec2(0, panel_h), true, ImGuiWindowFlags_NoScrollbar);
+    float avail_h = ImGui::GetContentRegionAvail().y;
+    float panel_h = expanded_ ? std::min(230.0f, std::max(120.0f, avail_h - 4.0f)) : 34.0f;
+    ImGuiWindowFlags flags =
+        (expanded_ && panel_h < 230.0f) ? ImGuiWindowFlags_None : ImGuiWindowFlags_NoScrollbar;
+    ImGui::BeginChild("AnalyzerPanel", ImVec2(0, panel_h), true, flags);
 
     ImGui::SetNextItemOpen(expanded_, ImGuiCond_Once);
     const bool expanded = ImGui::CollapsingHeader("Real-Time Analyzer");
