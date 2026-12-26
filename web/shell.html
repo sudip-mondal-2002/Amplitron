@@ -118,6 +118,53 @@
     </p>
   </div>
 
+  <div id="input-warning" role="alert" hidden
+       style="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9999;
+              background:#322410;color:#ffcd74;padding:8px 12px;border-radius:6px">
+    <span id="input-reason"></span> Recordings may be silent.
+    <button type="button" onclick="location.reload()">Reload to retry</button>
+  </div>
+  <script>
+    // Observe the capture request made by SDL without opening a second microphone.
+    (function monitorInput() {
+      const warning = document.getElementById('input-warning');
+      function warn(message) {
+        document.getElementById('input-reason').textContent = message;
+        warning.hidden = false;
+      }
+
+      const devices = navigator.mediaDevices;
+      if (!devices || !devices.getUserMedia) {
+        warn('Microphone capture is unavailable. Use HTTPS and a supported browser.');
+        return;
+      }
+
+      const capture = devices.getUserMedia.bind(devices);
+      let currentTrack;
+      devices.getUserMedia = function(constraints) {
+        if (!constraints || !constraints.audio) return capture(constraints);
+        return capture(constraints).then(function(stream) {
+          currentTrack = stream.getAudioTracks().find(track => track.readyState === 'live');
+          if (!currentTrack) {
+            warn('No active microphone. Connect an input device.');
+          } else {
+            warning.hidden = true;
+            const track = currentTrack;
+            track.addEventListener('ended', function() {
+              if (track === currentTrack) warn('Microphone disconnected.');
+            }, { once: true });
+          }
+          return stream;
+        }, function(error) {
+          warn(error.name === 'NotAllowedError'
+            ? 'Microphone blocked. Allow access in site settings.'
+            : 'Microphone unavailable. Check your input device.');
+          throw error;
+        });
+      };
+    })();
+  </script>
+
   <!-- Emscripten canvas -->
   <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
 
