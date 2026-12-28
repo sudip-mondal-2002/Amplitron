@@ -53,16 +53,17 @@ void GuiSnapshots::render() {
         char btn_id[16];
         std::snprintf(btn_id, sizeof(btn_id), "%s##snap_%d", lbl, i);
 
-        if (ImGui::Button(btn_id)) {
-            if (is_filled) {
-                if (p.on_recall_slot) p.on_recall_slot(i);
-                std::snprintf(status_msg_, sizeof(status_msg_), "Recalled %s", lbl);
-                status_timer_ = STATUS_DISPLAY_SECONDS;
-            } else {
-                if (p.on_save_slot) p.on_save_slot(i);
-                std::snprintf(status_msg_, sizeof(status_msg_), "Saved to %s", lbl);
-                status_timer_ = STATUS_DISPLAY_SECONDS;
-            }
+        if (ImGui::Button(btn_id) && is_filled && p.on_recall_slot) {
+            p.on_recall_slot(i);
+            std::snprintf(status_msg_, sizeof(status_msg_), "Recalled %s", lbl);
+            status_timer_ = STATUS_DISPLAY_SECONDS;
+        }
+        // Empty slots save directly on right-click. Filled slots retain the
+        // context menu so overwriting or clearing requires an explicit choice.
+        if (!is_filled && ImGui::IsItemClicked(ImGuiMouseButton_Right) && p.on_save_slot) {
+            p.on_save_slot(i);
+            std::snprintf(status_msg_, sizeof(status_msg_), "Saved to %s", lbl);
+            status_timer_ = STATUS_DISPLAY_SECONDS;
         }
         button_mins_[i] = ImGui::GetItemRectMin();
         button_maxs_[i] = ImGui::GetItemRectMax();
@@ -90,19 +91,18 @@ void GuiSnapshots::render() {
                     lbl, i + 1);
             else
                 ImGui::SetTooltip(
-                    "Slot %s is empty\nLeft-click to save current board here\nRight-click for "
-                    "options",
+                    "Slot %s is empty\nRight-click to save current board here",
                     lbl);
         }
 
         // Right-click context menu
         char popup_id[24];
         std::snprintf(popup_id, sizeof(popup_id), "SnapCtx_%d", i);
-        if (ImGui::BeginPopupContextItem(popup_id)) {
+        if (is_filled && ImGui::BeginPopupContextItem(popup_id)) {
             char save_label[40];
             std::snprintf(save_label, sizeof(save_label), "Save current board to %s", lbl);
-            if (ImGui::MenuItem(save_label)) {
-                if (p.on_save_slot) p.on_save_slot(i);
+            if (ImGui::MenuItem(save_label, nullptr, false, static_cast<bool>(p.on_save_slot))) {
+                p.on_save_slot(i);
                 std::snprintf(status_msg_, sizeof(status_msg_), "Saved to %s", lbl);
                 status_timer_ = STATUS_DISPLAY_SECONDS;
             }
@@ -131,7 +131,7 @@ void GuiSnapshots::render() {
     } else {
         ImGui::TextColored(
             Theme::TextDim(),
-            "  Left-click: save / recall  |  Right-click: options  |  Ctrl+1-4 to recall");
+            "  Left-click: recall  |  Right-click: save / options  |  Ctrl+1-4 to recall");
     }
 
     ImGui::EndChild();

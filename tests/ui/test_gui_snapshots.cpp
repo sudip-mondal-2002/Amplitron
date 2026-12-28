@@ -222,7 +222,7 @@ TEST_F(PresetTest, gui_snapshots_context_menu_interactions) {
     ASSERT_EQ(cleared_slot, 0);
 }
 
-TEST_F(PresetTest, gui_snapshots_left_click_empty_slot_saves) {
+TEST_F(PresetTest, gui_snapshots_right_click_empty_slot_saves) {
     ScopedImGuiContext imgui;
     ImGuiIO& io = ImGui::GetIO();
     GuiSnapshots gs;
@@ -250,18 +250,18 @@ TEST_F(PresetTest, gui_snapshots_left_click_empty_slot_saves) {
     ImVec2 click_pos = ImVec2((btn_min.x + btn_max.x) * 0.5f, (btn_min.y + btn_max.y) * 0.5f);
 
     io.MousePos = click_pos;
-    io.MouseDown[0] = false;
-    io.MouseClicked[0] = false;
+    io.MouseDown[1] = false;
+    io.MouseClicked[1] = false;
     advance_frame();
     gs.render();
 
-    io.MouseDown[0] = true;
-    io.MouseClicked[0] = true;
+    io.MouseDown[1] = true;
+    io.MouseClicked[1] = true;
     advance_frame();
     gs.render();
 
-    io.MouseDown[0] = false;
-    io.MouseClicked[0] = false;
+    io.MouseDown[1] = false;
+    io.MouseClicked[1] = false;
     advance_frame();
     gs.render();
 
