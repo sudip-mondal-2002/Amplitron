@@ -822,7 +822,7 @@ classDiagram
   # Windows
   .\scripts\setup_dependencies.ps1
   ```
-- This fetches: Dear ImGui, kiss_fft, dr_wav, and nanosvg into `external/`
+- This fetches: Dear ImGui, kiss_fft, dr_wav, nanosvg, and RTNeural into `external/`
 - `git submodule update` will **not** work — these are not Git submodules
 - On Windows with vcpkg, ensure `VCPKG_ROOT` is set and you pass the toolchain file to CMake
 
