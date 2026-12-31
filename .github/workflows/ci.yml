@@ -368,7 +368,7 @@ jobs:
   test-web:
     name: Test Web Demo (Playwright)
     needs: build-web
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -438,7 +438,7 @@ jobs:
       - name: Setup MSYS2
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: false
           pacboy: >-
             gcc:p
@@ -456,10 +456,10 @@ jobs:
         continue-on-error: true
         with:
           path: .ccache
-          key: ccache-windows-${{ runner.os }}-${{ hashFiles('src/**/*.cpp', 'src/**/*.h', 'CMakeLists.txt') }}
+          key: ccache-windows-ucrt64-${{ runner.os }}-${{ hashFiles('src/**/*.cpp', 'src/**/*.h', 'CMakeLists.txt') }}
           restore-keys: |
-            ccache-windows-${{ runner.os }}-
-            ccache-windows-
+            ccache-windows-ucrt64-${{ runner.os }}-
+            ccache-windows-ucrt64-
 
       - name: Setup External Dependencies
         shell: msys2 {0}
@@ -547,7 +547,7 @@ jobs:
           sed -i 's|/build/../|/|g' coverage.info
           sed -i 's|SF:.*/Amplitron/|SF:/home/runner/work/Amplitron/Amplitron/|g' coverage.info
           lcov --remove coverage.info \
-            '/usr/*' '/Library/*' '/opt/homebrew/*' '*external/*' '*tests/*' '*build/*' '*mingw64/*' '*_temp/*' '*include/c++/*' \
+            '/usr/*' '/Library/*' '/opt/homebrew/*' '*external/*' '*tests/*' '*build/*' '*ucrt64/*' '*_temp/*' '*include/c++/*' \
             --output-file coverage.filtered.info $LCOV_IGNORE 2>&1 | tail -5
           lcov --summary coverage.filtered.info $LCOV_IGNORE | tee coverage-summary-windows.txt
 
@@ -578,10 +578,10 @@ jobs:
           cp "$CLAP_FILE" staging/Amplitron.clap
 
           for dll in libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll SDL2.dll; do
-            cp /mingw64/bin/$dll staging/ 2>/dev/null || true
+            cp "$MINGW_PREFIX"/bin/$dll staging/ 2>/dev/null || true
           done
-          cp /mingw64/bin/libportaudio*.dll staging/ 2>/dev/null || true
-          cp /mingw64/bin/librtmidi*.dll staging/ 2>/dev/null || true
+          cp "$MINGW_PREFIX"/bin/libportaudio*.dll staging/ 2>/dev/null || true
+          cp "$MINGW_PREFIX"/bin/librtmidi*.dll staging/ 2>/dev/null || true
           ls -la staging/
 
       - name: Upload Build
@@ -803,7 +803,8 @@ jobs:
   merge-coverage:
     name: Merge Cross-Platform Coverage
     needs: [test-linux, test-macos, test-windows, test-web]
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    # Linux coverage is required. Other reports are optional.
+    if: ${{ !cancelled() && needs.test-linux.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

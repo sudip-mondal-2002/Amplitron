@@ -167,7 +167,7 @@ TEST_F(PresetTest, test_pedal_widget_footswitch_click_interaction) {
 TEST_F(PresetTest, test_pedal_widget_analyzer_toggle_and_render) {
     ScopedImGuiContext imgui;
     AudioEngine engine;
-    ASSERT_TRUE(engine.initialize());
+    // The analyzer consumes synthetic samples without opening an audio device.
 
     auto od = std::make_shared<Overdrive>();
     PedalWidget widget(engine, od, 0);
@@ -187,6 +187,8 @@ TEST_F(PresetTest, test_pedal_widget_analyzer_toggle_and_render) {
     std::vector<float> input_samples(1024, 0.4f);
     std::vector<float> output_samples(1024, 0.8f);
     engine.analyzer_capture_->capture_pedal(0, input_samples.data(), output_samples.data(), 1024);
+
+    ASSERT_TRUE(engine.get_pedal_analyzer_sequence(0) > 0);
 
     // Render 1: Should copy snapshot and draw the curves
     widget.render(1.0f);
@@ -208,6 +210,4 @@ TEST_F(PresetTest, test_pedal_widget_analyzer_toggle_and_render) {
         PedalWidget temp_widget(engine, od, 1);
         temp_widget.analyzer_open_ = true;
     }
-
-    engine.shutdown();
 }
