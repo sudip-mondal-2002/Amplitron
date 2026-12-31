@@ -104,6 +104,7 @@ jobs:
           sed -i 's|/build/../|/|g' coverage.info
           sed -i 's|SF:.*/Amplitron/|SF:/home/runner/work/Amplitron/Amplitron/|g' coverage.info
           lcov --remove coverage.info \
+            '*/CMakeCCompilerId.c' '*/CMakeCXXCompilerId.cpp' \
             '/usr/*' '/Library/*' '/opt/homebrew/*' '*external/*' '*tests/*' '*build/*' '*mingw64/*' '*_temp/*' '*include/c++/*' \
             --output-file coverage.filtered.info $LCOV_IGNORE
           lcov --summary coverage.filtered.info $LCOV_IGNORE | tee coverage-summary.txt
