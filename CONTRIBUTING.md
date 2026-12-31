@@ -76,7 +76,9 @@ See [README.md](README.md) for platform-specific build instructions.
 
 ### Running Tests
 
-From the repository root, configure a debug build and run the native tests. CMake creates the build directory if needed.
+After installing the system prerequisites, fetch the external dependencies from the repository root. On Linux or macOS, run `bash scripts/setup_dependencies.sh --no-system-deps`. On Windows, run `.\scripts\setup_dependencies.ps1` in PowerShell.
+
+Configure a debug build and run the native tests. CMake creates the build directory if needed.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
