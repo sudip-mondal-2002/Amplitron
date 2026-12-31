@@ -14,7 +14,7 @@ permissions:
 jobs:
   test-linux:
     name: Test on Linux
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -66,8 +66,8 @@ jobs:
           mkdir -p build && cd build
           cmake -G Ninja -DCMAKE_BUILD_TYPE=Debug \
             -DAMPLITRON_VERSION="${{ steps.version.outputs.version }}" \
-            -DCMAKE_C_FLAGS="--coverage -O0 -g" \
-            -DCMAKE_CXX_FLAGS="--coverage -O0 -g" \
+            -DCMAKE_C_FLAGS="--coverage -fprofile-update=atomic -O0 -g" \
+            -DCMAKE_CXX_FLAGS="--coverage -fprofile-update=atomic -O0 -g" \
             -DCMAKE_EXE_LINKER_FLAGS="--coverage" \
             -DCMAKE_UNITY_BUILD=ON \
             ..
@@ -97,8 +97,8 @@ jobs:
         if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         run: |
           LCOV_IGNORE="--ignore-errors mismatch,mismatch,gcov,gcov,source,source,inconsistent,inconsistent,format,format,unsupported,unsupported,corrupt,corrupt,unused,unused"
-          lcov --capture --initial --directory build --output-file coverage_base.info $LCOV_IGNORE
-          lcov --capture --directory build --output-file coverage_test.info $LCOV_IGNORE
+          lcov --capture --no-external --base-directory "$GITHUB_WORKSPACE" --initial --directory build --output-file coverage_base.info $LCOV_IGNORE
+          lcov --capture --no-external --base-directory "$GITHUB_WORKSPACE" --directory build --output-file coverage_test.info $LCOV_IGNORE
           lcov --add-tracefile coverage_base.info --add-tracefile coverage_test.info \
             --output-file coverage.info $LCOV_IGNORE
           sed -i 's|/build/../|/|g' coverage.info
@@ -805,7 +805,7 @@ jobs:
     needs: [test-linux, test-macos, test-windows, test-web]
     # Linux coverage is required. Other reports are optional.
     if: ${{ !cancelled() && needs.test-linux.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
