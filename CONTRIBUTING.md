@@ -34,7 +34,7 @@ Thank you for your interest in contributing to Amplitron! This document provides
    ```bash
    git checkout -b feature/your-feature-name develop
    ```
-2.5. **Set Up Pre-commit Hooks (Crucial for C++ & Formatting)**
+3. **Set up pre-commit hooks**
    We enforce strict formatting rules using `pre-commit` and `clang-format`. You must set this up before committing code.
    ```bash
    # Install the pre-commit tool (requires Python)
@@ -45,24 +45,20 @@ Thank you for your interest in contributing to Amplitron! This document provides
    ```
    Now, `clang-format` will automatically check and format your C++ files every time you run `git commit`.
 
-3. **Make your changes**:
+4. **Make your changes**:
    - Follow the existing code style
    - Add tests for new functionality
    - Update documentation as needed
-4. **Test your changes**:
-   ```bash
-   cd build
-   ./amplitron-tests
-   ```
-5. **Commit** with clear messages:
+5. **Test your changes** using the [test instructions below](#running-tests).
+6. **Commit** with clear messages:
    ```bash
    git commit -m "Add feature: description"
    ```
-6. **Push** to your fork:
+7. **Push** to your fork:
    ```bash
    git push origin feature/your-feature-name
    ```
-7. **Create a Pull Request** on GitHub
+8. **Create a Pull Request** on GitHub
 
 ## Development Setup
 
@@ -80,12 +76,15 @@ See [README.md](README.md) for platform-specific build instructions.
 
 ### Running Tests
 
+From the repository root, configure a debug build and run the native tests. CMake creates the build directory if needed.
+
 ```bash
-cd build
-cmake -DCMAKE_BUILD_TYPE=Debug ..
-make amplitron-tests
-./amplitron-tests
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --target amplitron-tests --config Debug
+(cd build && ./amplitron-tests)
 ```
+
+For multi-config generators such as Visual Studio, run the executable from `build/Debug` instead.
 
 All tests must pass before submitting a PR (105+ unit tests + Playwright e2e tests in `tests/web/`).
 
