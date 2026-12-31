@@ -1,96 +1,83 @@
----
 name: Label PR from Linked Issues
 
-# Trigger whenever a PR is opened, reopened, or its body is edited.
 on:
-  pull_request_target:
-    types: [opened, reopened, edited]
+  workflow_run:
+    workflows: ["CI - Build and Test"]
+    types: [requested]
+  # Catch edits, reopened PRs and forks waiting for CI approval.
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
 
-# Minimal permissions: read issues to get their labels, write PR labels.
+concurrency: linked-issue-labels
+
 permissions:
-  contents: read
-  issues: write
+  issues: read
   pull-requests: write
 
 jobs:
   label-pr:
-    name: Copy labels from linked issues to PR
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Apply issue labels to PR
-        uses: actions/github-script@v9
+      # Only read metadata via the API. Never check out or execute PR code.
+      - uses: actions/github-script@v9
         with:
           script: |
-            const body = context.payload.pull_request.body || '';
-            const prNumber = context.payload.pull_request.number;
             const { owner, repo } = context.repo;
-
-            // Collect issue numbers from
-            // "Fixes/Closes/Resolves #NNN" (case-insensitive).
-            const pattern = /(?:fixes|closes|resolves)\s+#(\d+)/gi;
-            const issueNumbers = [];
-            let match;
-            while ((match = pattern.exec(body)) !== null) {
-              issueNumbers.push(parseInt(match[1], 10));
-            }
-
-            if (issueNumbers.length === 0) {
-              core.info('No linked issues found in PR body — nothing to do.');
-              return;
-            }
-
-            core.info(`Linked issues: ${issueNumbers.join(', ')}`);
-
-            // Fetch labels from every referenced issue;
-            // ignore missing/invalid ones.
-            const labelSet = new Set();
-            for (const issueNumber of issueNumbers) {
-              try {
-                const { data: issue } = await github.rest.issues.get({
-                  owner,
-                  repo,
-                  issue_number: issueNumber,
-                });
-                for (const label of issue.labels) {
-                  labelSet.add(typeof label === 'string' ? label : label.name);
+            const pulls = await github.paginate(github.rest.pulls.list, {
+              owner, repo, state: 'open', per_page: 100
+            });
+            const cache = new Map();
+            async function syncLabels(pr) {
+              const refs = (pr.body || '').matchAll(/\b(?:fixes|closes|resolves)\s+#(\d+)\b/gi);
+              const existing = new Set(pr.labels.map(label => label.name));
+              const missing = new Set();
+              const numbers = new Set();
+              for (const [, number] of refs) {
+                if (numbers.size >= 20) {
+                  core.warning(`PR #${pr.number} exceeds the 20-issue limit`);
+                  break;
                 }
-              } catch (err) {
-                // Non-existent or inaccessible issue — skip gracefully.
-                core.warning(
-                  `Could not fetch issue #${issueNumber}: ${err.message}`
-                );
+                numbers.add(number);
+              }
+              for (const number of numbers) {
+                if (!cache.has(number)) {
+                  try {
+                    const { data } = await github.rest.issues.get({
+                      owner, repo, issue_number: Number(number)
+                    });
+                    cache.set(number, data.pull_request ? [] : data.labels);
+                  } catch (error) {
+                    if (![404, 410].includes(error.status)) {
+                      core.setFailed(`Issue #${number} lookup failed (${error.status})`);
+                    }
+                    cache.set(number, []);
+                  }
+                }
+                for (const label of cache.get(number)) {
+                  const name = typeof label === 'string' ? label : label.name;
+                  if (!existing.has(name)) missing.add(name);
+                }
+              }
+              if (!missing.size) return;
+              // Respect manual removals, even on later scheduled runs.
+              const events = await github.paginate(github.rest.issues.listEvents, {
+                owner, repo, issue_number: pr.number, per_page: 100
+              });
+              for (const event of events) {
+                if (event.event === 'unlabeled') missing.delete(event.label?.name);
+              }
+              if (missing.size) {
+                await github.rest.issues.addLabels({
+                  owner, repo, issue_number: pr.number, labels: [...missing]
+                });
               }
             }
-
-            if (labelSet.size === 0) {
-              core.info(
-                'Referenced issues carry no labels — nothing to apply.'
-              );
-              return;
+            for (const pr of pulls) {
+              try {
+                await syncLabels(pr);
+              } catch (error) {
+                core.setFailed(`PR #${pr.number} label sync failed (${error.status})`);
+              }
             }
-
-            // Determine which labels the PR does not already have.
-            const { data: prData } = await github.rest.pulls.get({
-              owner,
-              repo,
-              pull_number: prNumber,
-            });
-            const existingLabels = new Set(
-              prData.labels.map((l) => (typeof l === 'string' ? l : l.name))
-            );
-            const toAdd = [...labelSet].filter((l) => !existingLabels.has(l));
-
-            if (toAdd.length === 0) {
-              core.info('PR already has all issue labels — nothing to add.');
-              return;
-            }
-
-            core.info(
-              `Adding labels to PR #${prNumber}: ${toAdd.join(', ')}`
-            );
-            await github.rest.issues.addLabels({
-              owner,
-              repo,
-              issue_number: prNumber,
-              labels: toAdd,
-            });
