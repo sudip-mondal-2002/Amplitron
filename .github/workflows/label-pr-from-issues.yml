@@ -9,6 +9,8 @@ on:
     - cron: '17 * * * *'
   workflow_dispatch:
 
+concurrency: linked-issue-labels
+
 permissions:
   issues: read
   pull-requests: write
@@ -27,11 +29,19 @@ jobs:
               owner, repo, state: 'open', per_page: 100
             });
             const cache = new Map();
-            for (const pr of pulls) {
+            async function syncLabels(pr) {
               const refs = (pr.body || '').matchAll(/\b(?:fixes|closes|resolves)\s+#(\d+)\b/gi);
               const existing = new Set(pr.labels.map(label => label.name));
               const missing = new Set();
+              const numbers = new Set();
               for (const [, number] of refs) {
+                if (numbers.size >= 20) {
+                  core.warning(`PR #${pr.number} exceeds the 20-issue limit`);
+                  break;
+                }
+                numbers.add(number);
+              }
+              for (const number of numbers) {
                 if (!cache.has(number)) {
                   try {
                     const { data } = await github.rest.issues.get({
@@ -39,7 +49,9 @@ jobs:
                     });
                     cache.set(number, data.pull_request ? [] : data.labels);
                   } catch (error) {
-                    if (error.status !== 404) throw error;
+                    if (![404, 410].includes(error.status)) {
+                      core.setFailed(`Issue #${number} lookup failed (${error.status})`);
+                    }
                     cache.set(number, []);
                   }
                 }
@@ -48,9 +60,24 @@ jobs:
                   if (!existing.has(name)) missing.add(name);
                 }
               }
+              if (!missing.size) return;
+              // Respect manual removals, even on later scheduled runs.
+              const events = await github.paginate(github.rest.issues.listEvents, {
+                owner, repo, issue_number: pr.number, per_page: 100
+              });
+              for (const event of events) {
+                if (event.event === 'unlabeled') missing.delete(event.label?.name);
+              }
               if (missing.size) {
                 await github.rest.issues.addLabels({
                   owner, repo, issue_number: pr.number, labels: [...missing]
                 });
+              }
+            }
+            for (const pr of pulls) {
+              try {
+                await syncLabels(pr);
+              } catch (error) {
+                core.setFailed(`PR #${pr.number} label sync failed (${error.status})`);
               }
             }

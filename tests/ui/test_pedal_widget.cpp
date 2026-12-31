@@ -164,10 +164,10 @@ TEST_F(PresetTest, test_pedal_widget_footswitch_click_interaction) {
     engine.shutdown();
 }
 
-TEST_F(PresetTest, test_pedal_widget_analyzer_toggle_and_render) {
+TEST(test_pedal_widget_analyzer_toggle_and_render) {
     ScopedImGuiContext imgui;
-    AudioEngine engine;
     // The analyzer consumes synthetic samples without opening an audio device.
+    AudioEngine engine;
 
     auto od = std::make_shared<Overdrive>();
     PedalWidget widget(engine, od, 0);
