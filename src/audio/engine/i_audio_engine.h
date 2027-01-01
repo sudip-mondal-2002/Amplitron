@@ -7,6 +7,7 @@
 
 #include "audio/backend/audio_device_info.h"
 #include "audio/engine/dsp_performance_profiler.h"
+#include "audio/engine/i_metronome.h"
 
 namespace Amplitron {
 
@@ -121,9 +122,16 @@ class ITransportControl {
     virtual void toggle_metronome() = 0;
     virtual void set_metronome_bpm(int bpm) = 0;
     virtual void set_metronome_volume(float volume) = 0;
+    virtual void set_metronome_beats_per_bar(int beats) = 0;
+    virtual void set_metronome_accent_enabled(bool enabled) = 0;
+    virtual void set_metronome_subdivision(MetronomeSubdivision subdivision) = 0;
     virtual bool get_metronome_enabled() const = 0;
     virtual int get_metronome_bpm() const = 0;
     virtual float get_metronome_volume() const = 0;
+    virtual int get_metronome_beats_per_bar() const = 0;
+    virtual bool get_metronome_accent_enabled() const = 0;
+    virtual MetronomeSubdivision get_metronome_subdivision() const = 0;
+    virtual int get_metronome_current_beat() const = 0;
 };
 
 /**

@@ -251,6 +251,15 @@ class AudioEngine : public IAudioEngine {
     /** @brief Set the metronome click volume (atomic update). */
     void set_metronome_volume(float volume) override;
 
+    /** @brief Set the metronome time signature beats per bar (atomic update). */
+    void set_metronome_beats_per_bar(int beats) override;
+
+    /** @brief Enable or disable downbeat accent on beat 1 (atomic update). */
+    void set_metronome_accent_enabled(bool enabled) override;
+
+    /** @brief Set the metronome rhythmic subdivision (atomic update). */
+    void set_metronome_subdivision(MetronomeSubdivision subdivision) override;
+
     /** @brief Return the current metronome enabled state (atomic relaxed read). */
     bool get_metronome_enabled() const override { return metronome_->is_enabled(); }
 
@@ -259,6 +268,20 @@ class AudioEngine : public IAudioEngine {
 
     /** @brief Return the current metronome volume (atomic relaxed read). */
     float get_metronome_volume() const override { return metronome_->get_volume(); }
+
+    /** @brief Return the current metronome beats per bar (atomic relaxed read). */
+    int get_metronome_beats_per_bar() const override { return metronome_->get_beats_per_bar(); }
+
+    /** @brief Return whether downbeat accent is enabled (atomic relaxed read). */
+    bool get_metronome_accent_enabled() const override { return metronome_->is_accent_enabled(); }
+
+    /** @brief Return the current metronome subdivision (atomic relaxed read). */
+    MetronomeSubdivision get_metronome_subdivision() const override {
+        return metronome_->get_subdivision();
+    }
+
+    /** @brief Return the current 0-based beat index within the bar (atomic relaxed read). */
+    int get_metronome_current_beat() const override { return metronome_->get_current_beat(); }
 
     /**
      * @brief Enqueue a parameter value change from the GUI thread (lock-free).

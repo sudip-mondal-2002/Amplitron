@@ -393,13 +393,24 @@ void GuiManager::render_master_controls() {
 
     ImGui::Columns(1);
     ImGui::Separator();
-    ImGui::Columns(3, "metronome_cols", false);
+    ImGui::Columns(4, "metronome_cols", false);
 
     ImGui::AlignTextToFramePadding();
     ImGui::Text("METRONOME");
     ImGui::SameLine();
     bool metronome_on = engine_.get_metronome_enabled();
     if (ImGui::Button(metronome_on ? "Stop" : "Play")) engine_.toggle_metronome();
+    ImGui::SameLine();
+    const int beats_per_bar = engine_.get_metronome_beats_per_bar();
+    const int current_beat = engine_.get_metronome_current_beat() + 1;
+    if (metronome_on) {
+        ImVec4 beat_color = (current_beat == 1 && engine_.get_metronome_accent_enabled())
+                                ? Theme::Gold()
+                                : Theme::Live();
+        ImGui::TextColored(beat_color, "%d/%d", current_beat, beats_per_bar);
+    } else {
+        ImGui::TextColored(Theme::TextDim(), "-/%d", beats_per_bar);
+    }
 
     ImGui::NextColumn();
 
@@ -411,6 +422,35 @@ void GuiManager::render_master_controls() {
     float click = engine_.get_metronome_volume();
     if (ImGui::SliderFloat("Click", &click, 0.0f, 1.0f, "%.2f"))
         engine_.set_metronome_volume(click);
+
+    ImGui::NextColumn();
+
+    const int beat_options[] = {2, 3, 4, 5, 6, 7};
+    const char* beat_labels[] = {"2/4", "3/4", "4/4", "5/4", "6/8", "7/8"};
+    int ts_idx = 2;
+    for (int i = 0; i < 6; ++i) {
+        if (beat_options[i] == beats_per_bar) {
+            ts_idx = i;
+            break;
+        }
+    }
+    ImGui::SetNextItemWidth(65.0f);
+    if (ImGui::Combo("##TimeSig", &ts_idx, beat_labels, 6)) {
+        engine_.set_metronome_beats_per_bar(beat_options[ts_idx]);
+    }
+    ImGui::SameLine();
+    const char* subdiv_labels[] = {"Quarter", "Eighth", "Triplet", "16th"};
+    int subdiv_idx = static_cast<int>(engine_.get_metronome_subdivision()) - 1;
+    subdiv_idx = std::max(0, std::min(subdiv_idx, 3));
+    ImGui::SetNextItemWidth(85.0f);
+    if (ImGui::Combo("##Subdiv", &subdiv_idx, subdiv_labels, 4)) {
+        engine_.set_metronome_subdivision(static_cast<MetronomeSubdivision>(subdiv_idx + 1));
+    }
+    ImGui::SameLine();
+    bool accent_on = engine_.get_metronome_accent_enabled();
+    if (ImGui::Checkbox("Accent", &accent_on)) {
+        engine_.set_metronome_accent_enabled(accent_on);
+    }
 
     ImGui::Columns(1);
     ImGui::EndChild();
