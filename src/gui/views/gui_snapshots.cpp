@@ -58,9 +58,10 @@ void GuiSnapshots::render() {
             std::snprintf(status_msg_, sizeof(status_msg_), "Recalled %s", lbl);
             status_timer_ = STATUS_DISPLAY_SECONDS;
         }
-        // Empty slots save directly on right-click. Filled slots retain the
-        // context menu so overwriting or clearing requires an explicit choice.
-        if (!is_filled && ImGui::IsItemClicked(ImGuiMouseButton_Right) && p.on_save_slot) {
+        // Empty slots save directly on right-button release so BeginPopupContextItem
+        // cannot fire on the same click after the slot becomes filled.
+        if (!is_filled && ImGui::IsItemHovered() &&
+            ImGui::IsMouseReleased(ImGuiMouseButton_Right) && p.on_save_slot) {
             p.on_save_slot(i);
             std::snprintf(status_msg_, sizeof(status_msg_), "Saved to %s", lbl);
             status_timer_ = STATUS_DISPLAY_SECONDS;
