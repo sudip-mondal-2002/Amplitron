@@ -302,6 +302,8 @@ struct MockImGui {
     static inline bool is_item_clicked_ret = true;
     static inline bool begin_popup_modal_ret = true;
     static inline bool begin_child_ret = true;
+    static inline bool combo_ret = false;
+    static inline bool checkbox_ret = false;
 
     static inline std::string target_menu_item = "";
     static inline std::string target_popup = "";
@@ -319,6 +321,10 @@ struct MockImGui {
         is_item_clicked_ret = false;
         begin_popup_modal_ret = false;
         begin_child_ret = true;
+        combo_ret = false;
+        checkbox_ret = false;
+        slider_float_ret = false;
+        slider_int_ret = false;
         target_menu_item = "";
         target_popup = "";
         target_button = "";
@@ -415,6 +421,9 @@ struct MockImGui {
     static bool SliderInt(const char*, int*, int, int, const char* = nullptr, int = 0) {
         return slider_int_ret;
     }
+    static void SetNextItemWidth(float) {}
+    static bool Combo(const char*, int*, const char* const[], int, int = -1) { return combo_ret; }
+    static bool Checkbox(const char*, bool*) { return checkbox_ret; }
 };
 
 }  // namespace mock_gui
@@ -963,16 +972,20 @@ TEST(gui_manager_additional_coverage_run) {
         gui.run_frame();
     }
 
-    // 7. gui_manager_frame.cpp Slider floats active (Lines 323, 368, 389)
+    // 7. gui_manager_frame.cpp Slider floats and metronome controls active
     {
         ScopedImGuiContext imgui;
         Amplitron::AmplitronSession session;
         Amplitron::MockGuiManager gui(session);
         gui.audio_muted_ = true;
+        session.concrete_engine().toggle_metronome();
         mock_gui::MockImGui::reset();
         mock_gui::MockImGui::slider_float_ret = true;
+        mock_gui::MockImGui::slider_int_ret = true;
+        mock_gui::MockImGui::combo_ret = true;
+        mock_gui::MockImGui::checkbox_ret = true;
         gui.run_frame();
-        mock_gui::MockImGui::slider_float_ret = false;
+        mock_gui::MockImGui::reset();
     }
 
     // 8. gui_manager_menu.cpp Lines 38-65 (open_url_safe fork branches)
