@@ -221,3 +221,67 @@ TEST_F(PresetTest, gui_snapshots_context_menu_interactions) {
     ASSERT_EQ(saved_slot, 0);
     ASSERT_EQ(cleared_slot, 0);
 }
+
+TEST_F(PresetTest, gui_snapshots_right_click_empty_slot_saves) {
+    ScopedImGuiContext imgui;
+    ImGuiIO& io = ImGui::GetIO();
+    GuiSnapshots gs;
+
+    SnapshotsProps props;
+    props.slots[0] = {true, true, "A"};
+    props.slots[1] = {true, false, "B"};
+    props.slots[2] = {false, false, "C"};
+    props.slots[3] = {false, false, "D"};
+
+    int saved_slot = -1;
+    int recalled_slot = -1;
+    props.on_save_slot = [&](int i) {
+        saved_slot = i;
+        props.slots[i].is_filled = true;
+        gs.set_props(props);
+    };
+    props.on_recall_slot = [&](int i) { recalled_slot = i; };
+    gs.set_props(props);
+
+    ImGui::SetNextWindowPos(ImVec2(0, 0));
+    ImGui::SetNextWindowSize(ImVec2(1024, 768));
+    ImGui::Begin("TestWindow");
+
+    gs.render();
+
+    ImVec2 btn_min = gs.button_mins_[2];
+    ImVec2 btn_max = gs.button_maxs_[2];
+    ImVec2 click_pos = ImVec2((btn_min.x + btn_max.x) * 0.5f, (btn_min.y + btn_max.y) * 0.5f);
+
+    io.MousePos = click_pos;
+    io.MouseDown[1] = false;
+    io.MouseClicked[1] = false;
+    advance_frame();
+    gs.render();
+
+    // Press should not save yet; saving happens on right-button release.
+    io.MouseDown[1] = true;
+    io.MouseClicked[1] = true;
+    advance_frame();
+    gs.render();
+    ASSERT_EQ(saved_slot, -1);
+
+    // Release saves the slot and feeds is_filled=true back for the next frame.
+    io.MouseDown[1] = false;
+    io.MouseClicked[1] = false;
+    advance_frame();
+    gs.render();
+    ASSERT_EQ(saved_slot, 2);
+    ASSERT_FALSE(ImGui::IsPopupOpen("SnapCtx_2"));
+
+    // Next frame with is_filled=true must not open the overwrite context menu.
+    advance_frame();
+    gs.render();
+    ASSERT_FALSE(ImGui::IsPopupOpen("SnapCtx_2"));
+
+    ImGui::End();
+
+    ASSERT_EQ(saved_slot, 2);
+    ASSERT_EQ(recalled_slot, -1);
+    ASSERT_EQ(std::string(gs.status_msg_), "Saved to C");
+}
