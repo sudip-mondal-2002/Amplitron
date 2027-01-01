@@ -25,6 +25,9 @@ class Metronome : public IMetronome {
     void set_beats_per_bar(int beats) override;
     int get_beats_per_bar() const override;
 
+    void set_beat_unit(int beat_unit) override;
+    int get_beat_unit() const override;
+
     void set_accent_enabled(bool enabled) override;
     bool is_accent_enabled() const override;
 
@@ -54,6 +57,7 @@ class Metronome : public IMetronome {
     std::atomic<float> volume_{0.5f};
     std::atomic<int> sample_rate_{48000};
     std::atomic<int> beats_per_bar_{4};
+    std::atomic<int> beat_unit_{4};
     std::atomic<bool> accent_enabled_{true};
     std::atomic<int> subdivision_{static_cast<int>(MetronomeSubdivision::Quarter)};
     std::atomic<int> current_beat_{0};
@@ -63,6 +67,7 @@ class Metronome : public IMetronome {
     int metronome_bpm_ = 120;
     float metronome_volume_ = 0.5f;
     int metronome_beats_per_bar_ = 4;
+    int metronome_beat_unit_ = 4;
     bool metronome_accent_enabled_ = true;
     int metronome_subdivision_ = static_cast<int>(MetronomeSubdivision::Quarter);
 
@@ -78,15 +83,19 @@ class Metronome : public IMetronome {
     double metronome_samples_per_tick_ = 0.0;
     double metronome_sample_counter_ = 0.0;
     int metronome_click_samples_total_ = 0;
+    int metronome_beat_click_samples_ = 0;
+    int metronome_subdiv_click_samples_ = 0;
     int metronome_click_samples_remaining_ = 0;
     float metronome_click_phase_ = 0.0f;
     float metronome_click_phase_inc_ = 0.0f;
     float metronome_downbeat_phase_inc_ = 0.0f;
     float metronome_beat_phase_inc_ = 0.0f;
     float metronome_subdiv_phase_inc_ = 0.0f;
-    float metronome_click_gain_ = 1.0f;
+    float metronome_click_gain_ = 0.75f;
     float metronome_click_env_ = 0.0f;
     float metronome_click_decay_ = 0.0f;
+    float metronome_beat_click_decay_ = 0.0f;
+    float metronome_subdiv_click_decay_ = 0.0f;
 };
 
 }  // namespace Amplitron

@@ -252,27 +252,31 @@ TEST(Metronome_DownbeatAccentTiming6_8) {
     Metronome met;
     constexpr int sr = 48000;
     constexpr int bpm = 120;
-    constexpr int samples_per_beat = sr * 60 / bpm;
+    // In 6/8 (beat_unit = 8), each beat is an eighth note = half a quarter-note interval.
+    constexpr int samples_per_eighth_beat = (sr * 60 / bpm) / 2;  // 12000
     met.set_sample_rate(sr);
     met.set_bpm(bpm);
     met.set_volume(1.0f);
     met.set_beats_per_bar(6);
+    met.set_beat_unit(8);
     met.set_accent_enabled(true);
     met.set_subdivision(MetronomeSubdivision::Quarter);
     met.set_enabled(true);
 
     // Capture 7 beats (1 full 6/8 bar + next bar's downbeat)
-    auto clicks = capture_clicks(met, samples_per_beat * 6 + 1000, sr);
+    auto clicks = capture_clicks(met, samples_per_eighth_beat * 6 + 1000, sr);
     ASSERT_EQ(clicks.size(), 7u);
     ASSERT_NEAR(clicks[0].dominant_freq_hz, 1500.0f, 1.0f);
     for (int i = 1; i <= 5; ++i) {
         ASSERT_NEAR(clicks[i].dominant_freq_hz, 1000.0f, 1.0f);
         ASSERT_EQ(clicks[i].beat_index, i);
+        ASSERT_NEAR(static_cast<float>(clicks[i].onset_sample),
+                    static_cast<float>(i * samples_per_eighth_beat), 1.0f);
     }
     ASSERT_NEAR(clicks[6].dominant_freq_hz, 1500.0f, 1.0f);
     ASSERT_EQ(clicks[6].beat_index, 0);
     ASSERT_NEAR(static_cast<float>(clicks[6].onset_sample),
-                static_cast<float>(6 * samples_per_beat), 1.0f);
+                static_cast<float>(6 * samples_per_eighth_beat), 1.0f);
 }
 
 TEST(Metronome_AccentDisabledUniformClicks) {
@@ -389,6 +393,45 @@ TEST(Metronome_SubdivisionSixteenthTimingAndPitch) {
     ASSERT_NEAR(clicks[4].dominant_freq_hz, 1000.0f, 1.0f);
 }
 
+TEST(Metronome_SubdivisionClickIsShorterAndTempoChangePreservesActiveClick) {
+    Metronome met;
+    constexpr int sr = 48000;
+    met.set_sample_rate(sr);
+    met.set_bpm(120);
+    met.set_volume(1.0f);
+    met.set_beats_per_bar(4);
+    met.set_accent_enabled(true);
+    met.set_subdivision(MetronomeSubdivision::Eighth);
+    met.set_enabled(true);
+
+    // Beat 1 downbeat starts at sample 0 (10 ms = 480 samples).
+    // Change BPM mid-click after 100 samples: remaining click must stay 1500 Hz, not flip to 1000.
+    std::vector<float> downbeat_tail(480, 0.0f);
+    for (int i = 0; i < 100; ++i) {
+        downbeat_tail[i] = met.next_sample();
+    }
+    met.set_bpm(140);
+    for (int i = 100; i < 480; ++i) {
+        downbeat_tail[i] = met.next_sample();
+    }
+    float mag_1500 = tone_magnitude(downbeat_tail, 100, 380, sr, 1500.0f);
+    float mag_1000 = tone_magnitude(downbeat_tail, 100, 380, sr, 1000.0f);
+    ASSERT_GT(mag_1500, mag_1000 * 3.0f);
+
+    // Advance to the subdivision tick (at 140 BPM: ~10286 samples after sample 0), verify it stops
+    // after ~6 ms (288 samples) while main beats last ~10 ms (480 samples).
+    met.set_bpm(120);
+    met.reset();
+    std::vector<float> bar_buf(25000, 0.0f);
+    for (int i = 0; i < 25000; ++i) {
+        bar_buf[i] = met.next_sample();
+    }
+    // Main beat at sample 0 is still active at sample 350, whereas subdivision at 12000 ends by
+    // 350.
+    ASSERT_GT(std::abs(bar_buf[350]), 1e-4f);
+    ASSERT_NEAR(bar_buf[12000 + 350], 0.0f, 1e-6f);
+}
+
 TEST(Metronome_DynamicChangesAndReset) {
     Metronome met;
     met.set_sample_rate(48000);
@@ -425,4 +468,12 @@ TEST(Metronome_DynamicChangesAndReset) {
     auto clicks = capture_clicks(met, 1000, 48000);
     ASSERT_EQ(clicks.size(), 1u);
     ASSERT_NEAR(clicks[0].dominant_freq_hz, 1500.0f, 1.0f);
+
+    // Beat unit clamps to 4 or 8
+    met.set_beat_unit(4);
+    ASSERT_EQ(met.get_beat_unit(), 4);
+    met.set_beat_unit(8);
+    ASSERT_EQ(met.get_beat_unit(), 8);
+    met.set_beat_unit(2);
+    ASSERT_EQ(met.get_beat_unit(), 4);
 }

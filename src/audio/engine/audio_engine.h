@@ -254,6 +254,9 @@ class AudioEngine : public IAudioEngine {
     /** @brief Set the metronome time signature beats per bar (atomic update). */
     void set_metronome_beats_per_bar(int beats) override;
 
+    /** @brief Set the metronome beat unit denominator (4 or 8, atomic update). */
+    void set_metronome_beat_unit(int beat_unit) override;
+
     /** @brief Enable or disable downbeat accent on beat 1 (atomic update). */
     void set_metronome_accent_enabled(bool enabled) override;
 
@@ -271,6 +274,9 @@ class AudioEngine : public IAudioEngine {
 
     /** @brief Return the current metronome beats per bar (atomic relaxed read). */
     int get_metronome_beats_per_bar() const override { return metronome_->get_beats_per_bar(); }
+
+    /** @brief Return the current metronome beat unit denominator (4 or 8). */
+    int get_metronome_beat_unit() const override { return metronome_->get_beat_unit(); }
 
     /** @brief Return whether downbeat accent is enabled (atomic relaxed read). */
     bool get_metronome_accent_enabled() const override { return metronome_->is_accent_enabled(); }

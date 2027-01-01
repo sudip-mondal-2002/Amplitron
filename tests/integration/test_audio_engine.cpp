@@ -176,6 +176,9 @@ TEST_F(AudioEngineTest, MetronomeState) {
     engine.set_metronome_beats_per_bar(3);
     ASSERT_EQ(engine.get_metronome_beats_per_bar(), 3);
 
+    engine.set_metronome_beat_unit(8);
+    ASSERT_EQ(engine.get_metronome_beat_unit(), 8);
+
     engine.set_metronome_accent_enabled(false);
     ASSERT_FALSE(engine.get_metronome_accent_enabled());
 

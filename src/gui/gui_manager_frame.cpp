@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 #include "audio/effects/utility/tuner.h"
 #include "gui/commands/command.h"
@@ -402,6 +403,7 @@ void GuiManager::render_master_controls() {
     if (ImGui::Button(metronome_on ? "Stop" : "Play")) engine_.toggle_metronome();
     ImGui::SameLine();
     const int beats_per_bar = engine_.get_metronome_beats_per_bar();
+    const int beat_unit = engine_.get_metronome_beat_unit();
     const int current_beat = engine_.get_metronome_current_beat() + 1;
     if (metronome_on) {
         ImVec4 beat_color = (current_beat == 1 && engine_.get_metronome_accent_enabled())
@@ -431,17 +433,26 @@ void GuiManager::render_master_controls() {
     const float sub_w = single_row ? 85.0f : std::max(56.0f, (col_w - 8.0f) * 0.57f);
 
     const int beat_options[] = {2, 3, 4, 5, 6, 7};
-    const char* beat_labels[] = {"2/4", "3/4", "4/4", "5/4", "6/8", "7/8"};
-    int ts_idx = 2;
+    const int unit_options[] = {4, 4, 4, 4, 8, 8};
+    char custom_label[16];
+    std::snprintf(custom_label, sizeof(custom_label), "%d/%d", beats_per_bar, beat_unit);
+    const char* beat_labels[] = {"2/4", "3/4", "4/4", "5/4", "6/8", "7/8", custom_label};
+    int ts_count = 6;
+    int ts_idx = -1;
     for (int i = 0; i < 6; ++i) {
-        if (beat_options[i] == beats_per_bar) {
+        if (beat_options[i] == beats_per_bar && unit_options[i] == beat_unit) {
             ts_idx = i;
             break;
         }
     }
+    if (ts_idx < 0) {
+        ts_idx = 6;
+        ts_count = 7;
+    }
     ImGui::SetNextItemWidth(ts_w);
-    if (ImGui::Combo("##TimeSig", &ts_idx, beat_labels, 6)) {
+    if (ImGui::Combo("##TimeSig", &ts_idx, beat_labels, ts_count) && ts_idx < 6) {
         engine_.set_metronome_beats_per_bar(beat_options[ts_idx]);
+        engine_.set_metronome_beat_unit(unit_options[ts_idx]);
     }
     ImGui::SameLine();
     const char* subdiv_labels[] = {"Quarter", "Eighth", "Triplet", "16th"};

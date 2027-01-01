@@ -24,6 +24,8 @@ void AudioEngine::set_metronome_volume(float volume) { metronome_->set_volume(vo
 
 void AudioEngine::set_metronome_beats_per_bar(int beats) { metronome_->set_beats_per_bar(beats); }
 
+void AudioEngine::set_metronome_beat_unit(int beat_unit) { metronome_->set_beat_unit(beat_unit); }
+
 void AudioEngine::set_metronome_accent_enabled(bool enabled) {
     metronome_->set_accent_enabled(enabled);
 }

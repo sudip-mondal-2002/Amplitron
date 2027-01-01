@@ -122,16 +122,20 @@ class ITransportControl {
     virtual void toggle_metronome() = 0;
     virtual void set_metronome_bpm(int bpm) = 0;
     virtual void set_metronome_volume(float volume) = 0;
-    virtual void set_metronome_beats_per_bar(int beats) = 0;
-    virtual void set_metronome_accent_enabled(bool enabled) = 0;
-    virtual void set_metronome_subdivision(MetronomeSubdivision subdivision) = 0;
+    virtual void set_metronome_beats_per_bar(int beats) { (void)beats; }
+    virtual void set_metronome_beat_unit(int beat_unit) { (void)beat_unit; }
+    virtual void set_metronome_accent_enabled(bool enabled) { (void)enabled; }
+    virtual void set_metronome_subdivision(MetronomeSubdivision subdivision) { (void)subdivision; }
     virtual bool get_metronome_enabled() const = 0;
     virtual int get_metronome_bpm() const = 0;
     virtual float get_metronome_volume() const = 0;
-    virtual int get_metronome_beats_per_bar() const = 0;
-    virtual bool get_metronome_accent_enabled() const = 0;
-    virtual MetronomeSubdivision get_metronome_subdivision() const = 0;
-    virtual int get_metronome_current_beat() const = 0;
+    virtual int get_metronome_beats_per_bar() const { return 4; }
+    virtual int get_metronome_beat_unit() const { return 4; }
+    virtual bool get_metronome_accent_enabled() const { return true; }
+    virtual MetronomeSubdivision get_metronome_subdivision() const {
+        return MetronomeSubdivision::Quarter;
+    }
+    virtual int get_metronome_current_beat() const { return 0; }
 };
 
 /**
