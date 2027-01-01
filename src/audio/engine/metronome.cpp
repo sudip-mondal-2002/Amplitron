@@ -116,6 +116,7 @@ void Metronome::update_timing() {
 
 float Metronome::next_sample() {
     const bool metronome_target = enabled_.load(std::memory_order_relaxed);
+    const bool just_enabled = (metronome_target != metronome_enabled_) && metronome_target;
     if (metronome_target != metronome_enabled_) {
         metronome_enabled_ = metronome_target;
         metronome_sample_counter_ = 0.0;
@@ -161,7 +162,7 @@ float Metronome::next_sample() {
     const bool timing_dirty = bpm_changed || subdiv_changed;
     if (timing_dirty) {
         update_timing();
-        if (metronome_enabled_) {
+        if (metronome_enabled_ && !just_enabled) {
             if (metronome_sample_counter_ <= 0.0 ||
                 metronome_sample_counter_ > metronome_samples_per_tick_) {
                 metronome_sample_counter_ = metronome_samples_per_tick_;
