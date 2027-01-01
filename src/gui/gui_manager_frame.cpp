@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 #include "audio/effects/utility/tuner.h"
 #include "gui/commands/command.h"
@@ -393,13 +394,25 @@ void GuiManager::render_master_controls() {
 
     ImGui::Columns(1);
     ImGui::Separator();
-    ImGui::Columns(3, "metronome_cols", false);
+    ImGui::Columns(4, "metronome_cols", false);
 
     ImGui::AlignTextToFramePadding();
     ImGui::Text("METRONOME");
     ImGui::SameLine();
     bool metronome_on = engine_.get_metronome_enabled();
     if (ImGui::Button(metronome_on ? "Stop" : "Play")) engine_.toggle_metronome();
+    ImGui::SameLine();
+    const int beats_per_bar = engine_.get_metronome_beats_per_bar();
+    const int beat_unit = engine_.get_metronome_beat_unit();
+    const int current_beat = engine_.get_metronome_current_beat() + 1;
+    if (metronome_on) {
+        ImVec4 beat_color = (current_beat == 1 && engine_.get_metronome_accent_enabled())
+                                ? Theme::Gold()
+                                : Theme::Live();
+        ImGui::TextColored(beat_color, "%d/%d", current_beat, beats_per_bar);
+    } else {
+        ImGui::TextColored(Theme::TextDim(), "-/%d", beats_per_bar);
+    }
 
     ImGui::NextColumn();
 
@@ -411,6 +424,51 @@ void GuiManager::render_master_controls() {
     float click = engine_.get_metronome_volume();
     if (ImGui::SliderFloat("Click", &click, 0.0f, 1.0f, "%.2f"))
         engine_.set_metronome_volume(click);
+
+    ImGui::NextColumn();
+
+    const float col_w = std::max(100.0f, ImGui::GetColumnWidth() - 16.0f);
+    const bool single_row = (col_w >= 235.0f);
+    const float ts_w = single_row ? 65.0f : std::max(44.0f, (col_w - 8.0f) * 0.43f);
+    const float sub_w = single_row ? 85.0f : std::max(56.0f, (col_w - 8.0f) * 0.57f);
+
+    const int beat_options[] = {2, 3, 4, 5, 6, 7};
+    const int unit_options[] = {4, 4, 4, 4, 8, 8};
+    char custom_label[16];
+    std::snprintf(custom_label, sizeof(custom_label), "%d/%d", beats_per_bar, beat_unit);
+    const char* beat_labels[] = {"2/4", "3/4", "4/4", "5/4", "6/8", "7/8", custom_label};
+    int ts_count = 6;
+    int ts_idx = -1;
+    for (int i = 0; i < 6; ++i) {
+        if (beat_options[i] == beats_per_bar && unit_options[i] == beat_unit) {
+            ts_idx = i;
+            break;
+        }
+    }
+    if (ts_idx < 0) {
+        ts_idx = 6;
+        ts_count = 7;
+    }
+    ImGui::SetNextItemWidth(ts_w);
+    if (ImGui::Combo("##TimeSig", &ts_idx, beat_labels, ts_count) && ts_idx < 6) {
+        engine_.set_metronome_beats_per_bar(beat_options[ts_idx]);
+        engine_.set_metronome_beat_unit(unit_options[ts_idx]);
+    }
+    ImGui::SameLine();
+    const char* subdiv_labels[] = {"Quarter", "Eighth", "Triplet", "16th"};
+    int subdiv_idx = static_cast<int>(engine_.get_metronome_subdivision()) - 1;
+    subdiv_idx = std::max(0, std::min(subdiv_idx, 3));
+    ImGui::SetNextItemWidth(sub_w);
+    if (ImGui::Combo("##Subdiv", &subdiv_idx, subdiv_labels, 4)) {
+        engine_.set_metronome_subdivision(static_cast<MetronomeSubdivision>(subdiv_idx + 1));
+    }
+    if (single_row) {
+        ImGui::SameLine();
+    }
+    bool accent_on = engine_.get_metronome_accent_enabled();
+    if (ImGui::Checkbox("Accent", &accent_on)) {
+        engine_.set_metronome_accent_enabled(accent_on);
+    }
 
     ImGui::Columns(1);
     ImGui::EndChild();

@@ -173,6 +173,19 @@ TEST_F(AudioEngineTest, MetronomeState) {
     engine.set_metronome_volume(0.8f);
     ASSERT_NEAR(engine.get_metronome_volume(), 0.8f, 1e-6f);
 
+    engine.set_metronome_beats_per_bar(3);
+    ASSERT_EQ(engine.get_metronome_beats_per_bar(), 3);
+
+    engine.set_metronome_beat_unit(8);
+    ASSERT_EQ(engine.get_metronome_beat_unit(), 8);
+
+    engine.set_metronome_accent_enabled(false);
+    ASSERT_FALSE(engine.get_metronome_accent_enabled());
+
+    engine.set_metronome_subdivision(MetronomeSubdivision::Eighth);
+    ASSERT_EQ(static_cast<int>(engine.get_metronome_subdivision()),
+              static_cast<int>(MetronomeSubdivision::Eighth));
+
     // Process audio to cover the metronome click generation in audio_engine_process.cpp
     std::vector<float> in(64, 0.0f), out(128, 0.0f);
 

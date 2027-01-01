@@ -22,6 +22,18 @@ void AudioEngine::set_metronome_bpm(int bpm) { metronome_->set_bpm(bpm); }
 
 void AudioEngine::set_metronome_volume(float volume) { metronome_->set_volume(volume); }
 
+void AudioEngine::set_metronome_beats_per_bar(int beats) { metronome_->set_beats_per_bar(beats); }
+
+void AudioEngine::set_metronome_beat_unit(int beat_unit) { metronome_->set_beat_unit(beat_unit); }
+
+void AudioEngine::set_metronome_accent_enabled(bool enabled) {
+    metronome_->set_accent_enabled(enabled);
+}
+
+void AudioEngine::set_metronome_subdivision(MetronomeSubdivision subdivision) {
+    metronome_->set_subdivision(subdivision);
+}
+
 void AudioEngine::push_param_change(int effect_index, int param_index, float value) {
     command_dispatcher_.push_param_change(effect_index, param_index, value);
 }

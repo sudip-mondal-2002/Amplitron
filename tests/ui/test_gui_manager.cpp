@@ -302,6 +302,8 @@ struct MockImGui {
     static inline bool is_item_clicked_ret = true;
     static inline bool begin_popup_modal_ret = true;
     static inline bool begin_child_ret = true;
+    static inline bool combo_ret = false;
+    static inline bool checkbox_ret = false;
 
     static inline std::string target_menu_item = "";
     static inline std::string target_popup = "";
@@ -319,6 +321,10 @@ struct MockImGui {
         is_item_clicked_ret = false;
         begin_popup_modal_ret = false;
         begin_child_ret = true;
+        combo_ret = false;
+        checkbox_ret = false;
+        slider_float_ret = false;
+        slider_int_ret = false;
         target_menu_item = "";
         target_popup = "";
         target_button = "";
@@ -414,6 +420,20 @@ struct MockImGui {
     static inline bool slider_int_ret = false;
     static bool SliderInt(const char*, int*, int, int, const char* = nullptr, int = 0) {
         return slider_int_ret;
+    }
+    static void SetNextItemWidth(float) {}
+    static bool Combo(const char*, int* current_item, const char* const[], int items_count,
+                      int = -1) {
+        if (combo_ret && current_item && items_count > 0) {
+            *current_item = (*current_item + 1) % items_count;
+        }
+        return combo_ret;
+    }
+    static bool Checkbox(const char*, bool* v) {
+        if (checkbox_ret && v) {
+            *v = !(*v);
+        }
+        return checkbox_ret;
     }
 };
 
@@ -963,16 +983,48 @@ TEST(gui_manager_additional_coverage_run) {
         gui.run_frame();
     }
 
-    // 7. gui_manager_frame.cpp Slider floats active (Lines 323, 368, 389)
+    // 7. gui_manager_frame.cpp Slider floats and metronome controls active
     {
         ScopedImGuiContext imgui;
         Amplitron::AmplitronSession session;
         Amplitron::MockGuiManager gui(session);
+        auto& eng = session.concrete_engine();
         gui.audio_muted_ = true;
+        eng.toggle_metronome();
+        ASSERT_EQ(eng.get_metronome_beats_per_bar(), 4);
+        ASSERT_EQ(eng.get_metronome_beat_unit(), 4);
+        ASSERT_EQ(static_cast<int>(eng.get_metronome_subdivision()),
+                  static_cast<int>(Amplitron::MetronomeSubdivision::Quarter));
+        ASSERT_TRUE(eng.get_metronome_accent_enabled());
+
         mock_gui::MockImGui::reset();
         mock_gui::MockImGui::slider_float_ret = true;
+        mock_gui::MockImGui::slider_int_ret = true;
+        mock_gui::MockImGui::combo_ret = true;
+        mock_gui::MockImGui::checkbox_ret = true;
         gui.run_frame();
-        mock_gui::MockImGui::slider_float_ret = false;
+
+        // Combo advances 4/4 (idx 2) -> 5/4 (idx 3), Quarter (0) -> Eighth (1), Accent true ->
+        // false
+        ASSERT_EQ(eng.get_metronome_beats_per_bar(), 5);
+        ASSERT_EQ(eng.get_metronome_beat_unit(), 4);
+        ASSERT_EQ(static_cast<int>(eng.get_metronome_subdivision()),
+                  static_cast<int>(Amplitron::MetronomeSubdivision::Eighth));
+        ASSERT_FALSE(eng.get_metronome_accent_enabled());
+
+        // Advancing again hits 6/8 (idx 4), setting beat_unit = 8 and beats_per_bar = 6
+        gui.run_frame();
+        ASSERT_EQ(eng.get_metronome_beats_per_bar(), 6);
+        ASSERT_EQ(eng.get_metronome_beat_unit(), 8);
+
+        // Non-preset meter (e.g. 9/4) displays custom entry cleanly without changing state on
+        // click of the custom label itself.
+        eng.set_metronome_beats_per_bar(9);
+        eng.set_metronome_beat_unit(4);
+        mock_gui::MockImGui::combo_ret = false;
+        gui.run_frame();
+        ASSERT_EQ(eng.get_metronome_beats_per_bar(), 9);
+        mock_gui::MockImGui::reset();
     }
 
     // 8. gui_manager_menu.cpp Lines 38-65 (open_url_safe fork branches)
