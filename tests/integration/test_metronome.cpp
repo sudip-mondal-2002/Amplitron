@@ -397,16 +397,21 @@ TEST(Metronome_DynamicChangesAndReset) {
     met.set_subdivision(MetronomeSubdivision::Sixteenth);
     met.set_enabled(true);
 
-    // Advance past beat 4
-    for (int i = 0; i < 4 * 24000 + 100; ++i) {
+    // Advance past beat 4 and past the first subdivision click tail (480 samples)
+    for (int i = 0; i < 4 * 24000 + 7000; ++i) {
         met.next_sample();
     }
     ASSERT_GE(met.get_current_beat(), 4);
 
-    // Shrinking beats_per_bar below current beat wraps safely without out-of-bounds
+    // Shrinking beats_per_bar below current beat wraps both beat and subdivision index to the
+    // new downbeat so the very next tick still receives the downbeat accent.
     met.set_beats_per_bar(3);
     met.next_sample();
-    ASSERT_LT(met.get_current_beat(), 3);
+    ASSERT_EQ(met.get_current_beat(), 0);
+    auto wrapped_clicks = capture_clicks(met, 6500, 48000);
+    ASSERT_EQ(wrapped_clicks.size(), 1u);
+    ASSERT_NEAR(wrapped_clicks[0].dominant_freq_hz, 1500.0f, 1.0f);
+    ASSERT_EQ(wrapped_clicks[0].beat_index, 0);
 
     // Switching subdivision clamps sample_counter to the new tick period
     met.test_sample_counter() = 30000.0;

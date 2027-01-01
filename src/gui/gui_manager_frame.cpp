@@ -425,6 +425,11 @@ void GuiManager::render_master_controls() {
 
     ImGui::NextColumn();
 
+    const float col_w = std::max(100.0f, ImGui::GetColumnWidth() - 16.0f);
+    const bool single_row = (col_w >= 235.0f);
+    const float ts_w = single_row ? 65.0f : std::max(44.0f, (col_w - 8.0f) * 0.43f);
+    const float sub_w = single_row ? 85.0f : std::max(56.0f, (col_w - 8.0f) * 0.57f);
+
     const int beat_options[] = {2, 3, 4, 5, 6, 7};
     const char* beat_labels[] = {"2/4", "3/4", "4/4", "5/4", "6/8", "7/8"};
     int ts_idx = 2;
@@ -434,7 +439,7 @@ void GuiManager::render_master_controls() {
             break;
         }
     }
-    ImGui::SetNextItemWidth(65.0f);
+    ImGui::SetNextItemWidth(ts_w);
     if (ImGui::Combo("##TimeSig", &ts_idx, beat_labels, 6)) {
         engine_.set_metronome_beats_per_bar(beat_options[ts_idx]);
     }
@@ -442,11 +447,13 @@ void GuiManager::render_master_controls() {
     const char* subdiv_labels[] = {"Quarter", "Eighth", "Triplet", "16th"};
     int subdiv_idx = static_cast<int>(engine_.get_metronome_subdivision()) - 1;
     subdiv_idx = std::max(0, std::min(subdiv_idx, 3));
-    ImGui::SetNextItemWidth(85.0f);
+    ImGui::SetNextItemWidth(sub_w);
     if (ImGui::Combo("##Subdiv", &subdiv_idx, subdiv_labels, 4)) {
         engine_.set_metronome_subdivision(static_cast<MetronomeSubdivision>(subdiv_idx + 1));
     }
-    ImGui::SameLine();
+    if (single_row) {
+        ImGui::SameLine();
+    }
     bool accent_on = engine_.get_metronome_accent_enabled();
     if (ImGui::Checkbox("Accent", &accent_on)) {
         engine_.set_metronome_accent_enabled(accent_on);

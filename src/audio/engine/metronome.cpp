@@ -144,6 +144,7 @@ float Metronome::next_sample() {
         metronome_beats_per_bar_ = beats_state;
         if (metronome_beat_index_ >= metronome_beats_per_bar_) {
             metronome_beat_index_ = 0;
+            metronome_subdivision_index_ = 0;
             current_beat_.store(0, std::memory_order_relaxed);
         }
     }
